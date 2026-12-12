@@ -29,30 +29,39 @@ public class PredictionPageController {
         request.setElNinoIntensity("Moderate");
         request.setInsuredFarmers(1000);
         request.setSumInsured(45000);
+
+        double p = probabilityService.calculateBernoulliProbability(request.getElNinoIntensity(), request.getCrop());
+        int expected = probabilityService.calculateBinomialExpectedClaims(request.getInsuredFarmers(), p);
+        double lambda = probabilityService.calculatePoissonRate(request.getInsuredFarmers(), p);
+        double payout = expected * request.getSumInsured();
+        String risk = probabilityService.classifyRisk(p);
+
         model.addAttribute("request", request);
-        addPageAssets(model, 1000, 0.385);
+        addPageAssets(model, request.getInsuredFarmers(), p);
         model.addAttribute("hasPrediction", false);
-        model.addAttribute("claimProbability", 0.385);
-        model.addAttribute("expectedClaims", 385);
-        model.addAttribute("estimatedPayout", 17325000.0);
-        model.addAttribute("riskLevel", "HIGH");
-        model.addAttribute("poissonRate", 385.0);
-        model.addAttribute("insuredFarmers", 1000);
-        model.addAttribute("sumInsured", 45000.0);
+        model.addAttribute("claimProbability", p);
+        model.addAttribute("expectedClaims", expected);
+        model.addAttribute("estimatedPayout", payout);
+        model.addAttribute("riskLevel", risk);
+        model.addAttribute("poissonRate", lambda);
+        model.addAttribute("insuredFarmers", request.getInsuredFarmers());
+        model.addAttribute("sumInsured", request.getSumInsured());
         return "index";
     }
 
     @PostMapping("/predict")
     public String predict(@ModelAttribute("request") PredictRequest request, Model model) {
         if (request.getInsuredFarmers() < 10 || request.getInsuredFarmers() > 100000 || request.getSumInsured() < 1000) {
+            double fallbackP = probabilityService.calculateBernoulliProbability(request.getElNinoIntensity(), request.getCrop());
+            int fallbackExpected = probabilityService.calculateBinomialExpectedClaims(1000, fallbackP);
             model.addAttribute("validationError", "Enter 10–100,000 insured farmers and a sum insured of at least ₹1,000.");
-            addPageAssets(model, Math.max(10, Math.min(request.getInsuredFarmers(), 100000)), 0.385);
+            addPageAssets(model, Math.max(10, Math.min(request.getInsuredFarmers(), 100000)), fallbackP);
             model.addAttribute("hasPrediction", false);
-            model.addAttribute("claimProbability", 0.385);
-            model.addAttribute("expectedClaims", 385);
-            model.addAttribute("estimatedPayout", 17325000.0);
-            model.addAttribute("riskLevel", "HIGH");
-            model.addAttribute("poissonRate", 385.0);
+            model.addAttribute("claimProbability", fallbackP);
+            model.addAttribute("expectedClaims", fallbackExpected);
+            model.addAttribute("estimatedPayout", fallbackExpected * 45000.0);
+            model.addAttribute("riskLevel", probabilityService.classifyRisk(fallbackP));
+            model.addAttribute("poissonRate", probabilityService.calculatePoissonRate(1000, fallbackP));
             model.addAttribute("insuredFarmers", request.getInsuredFarmers());
             model.addAttribute("sumInsured", request.getSumInsured());
             return "index";

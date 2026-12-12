@@ -193,6 +193,7 @@
                 <!-- Form Input -->
                 <div class="form-card glass-card">
                     <form id="predictionForm" onsubmit="handlePrediction(event)">
+                        <p id="validationError" class="validation-error" role="alert" style="display: none;"></p>
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="stateSelect"><i data-lucide="map-pin"></i> State / Region</label>
@@ -258,23 +259,23 @@
                 <div class="results-card glass-card" id="resultsCard">
                     <div class="results-header">
                         <h3>Prediction Summary</h3>
-                        <span class="risk-badge badge-high" id="riskBadge">HIGH RISK</span>
+                        <span class="risk-badge badge-medium" id="riskBadge">MEDIUM RISK</span>
                     </div>
 
                     <div class="metrics-grid">
                         <div class="metric-box">
-                            <span class="m-label">Claim Probability ($p$)</span>
-                            <span class="m-value text-primary" id="resProb">38.5%</span>
+                            <span class="m-label">Claim Probability (p)</span>
+                            <span class="m-value text-primary" id="resProb">35.0%</span>
                             <span class="m-sub">Bernoulli Parameter</span>
                         </div>
                         <div class="metric-box">
-                            <span class="m-label">Expected Claims ($E[X]$)</span>
-                            <span class="m-value" id="resExpected">385</span>
-                            <span class="m-sub">Out of <span id="resTotalN">1000</span> farmers</span>
+                            <span class="m-label">Expected Claims (E[X])</span>
+                            <span class="m-value" id="resExpected">350</span>
+                            <span class="m-sub">Out of <span id="resTotalN">1,000</span> farmers</span>
                         </div>
                         <div class="metric-box full-width">
                             <span class="m-label">Estimated Total Payout</span>
-                            <span class="m-value text-gradient-gold" id="resPayout">₹1,73,25,000</span>
+                            <span class="m-value text-gradient-gold" id="resPayout">₹1,57,50,000</span>
                             <span class="m-sub">Based on ₹<span id="resPerFarmer">45,000</span> sum insured/farmer</span>
                         </div>
                     </div>
@@ -291,13 +292,13 @@
                     <div class="math-explanation">
                         <h4><i data-lucide="book-open"></i> Mathematical Foundations</h4>
                         <div class="math-step">
-                            <strong>1. Bernoulli Trial:</strong> $P(Claim = 1) = p = 0.385$, calculated using historic ONI climate severity scaling factor.
+                            <strong>1. Bernoulli Trial:</strong> <span id="mathBernoulli">P(Claim = 1) = p = 0.350</span>, calculated using the configured climate-severity model.
                         </div>
                         <div class="math-step">
-                            <strong>2. Binomial Distribution:</strong> Expected Claims $E[X] = n \cdot p = 1000 \times 0.385 = 385$.
+                            <strong>2. Binomial Distribution:</strong> <span id="mathBinomial">Expected Claims E[X] = n × p = 1000 × 0.350 = 350</span>.
                         </div>
                         <div class="math-step">
-                            <strong>3. Poisson Approximation:</strong> Frequency rate $\lambda = n \cdot p = 385$. Approximates claim arrival intensity over the seasonal cycle.
+                            <strong>3. Poisson Approximation:</strong> <span id="mathPoisson">Frequency rate λ = n × p = 350.00</span>. Approximates claim arrival intensity over the seasonal cycle.
                         </div>
                     </div>
                 </div>

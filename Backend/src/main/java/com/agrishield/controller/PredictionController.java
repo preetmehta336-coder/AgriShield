@@ -6,10 +6,13 @@ import com.agrishield.service.ProbabilityDistributionService;
 import com.agrishield.service.AgricultureDataService;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api")
@@ -26,8 +29,14 @@ public class PredictionController {
     // 1. CLAIM PREDICTION ENDPOINT
     // ==========================================
     @PostMapping("/predict")
-    public PredictResponse predictClaims(
-            @RequestBody PredictRequest request) {
+    public ResponseEntity<?> predictClaims(
+            @RequestBody(required = false) PredictRequest request) {
+
+        if (request == null || request.getInsuredFarmers() <= 0 || request.getSumInsured() <= 0) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("error", "insuredFarmers and sumInsured must be positive values.")
+            );
+        }
 
         double p = distributionService.calculateBernoulliProbability(
                 request.getElNinoIntensity(),
@@ -49,7 +58,7 @@ public class PredictionController {
 
         String risk = distributionService.classifyRisk(p);
 
-        return new PredictResponse(
+        return ResponseEntity.ok(new PredictResponse(
                 p,
                 expectedClaims,
                 payout,
@@ -57,7 +66,7 @@ public class PredictionController {
                 request.getSumInsured(),
                 risk,
                 lambda
-        );
+        ));
     }
 
     // ==========================================
@@ -68,12 +77,21 @@ public class PredictionController {
 
         Map<String, Object> metrics = new LinkedHashMap<>();
 
-        // These values remain placeholders until
-        // actual dataset calculations are implemented.
-        metrics.put("totalFarmers", 0);
-        metrics.put("totalClaims", 0);
-        metrics.put("currentONI", "Unavailable");
-        metrics.put("overallRisk", "Unavailable");
+        long totalFarmers = agricultureDataService.getLatestPmfbyTotalFarmers();
+        long totalClaims = agricultureDataService.getTotalClaimsPaid();
+        Optional<Double> latestOni = agricultureDataService.getLatestOniValue();
+
+        String currentOni = latestOni
+                .map(v -> String.format(Locale.US, "%+.2f °C", v))
+                .orElse("Unavailable");
+        String overallRisk = latestOni
+                .map(v -> v >= 1.5 ? "HIGH" : (v >= 0.5 ? "MEDIUM" : "LOW"))
+                .orElse("Unavailable");
+
+        metrics.put("totalFarmers", totalFarmers);
+        metrics.put("totalClaims", totalClaims);
+        metrics.put("currentONI", currentOni);
+        metrics.put("overallRisk", overallRisk);
 
         return metrics;
     }

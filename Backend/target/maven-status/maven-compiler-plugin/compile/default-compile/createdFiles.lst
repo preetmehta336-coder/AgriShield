@@ -1,0 +1,8 @@
+com\agrishield\service\AgricultureDataService.class
+com\agrishield\model\PredictRequest.class
+com\agrishield\web\PredictionPageController.class
+com\agrishield\service\ChartSvgService.class
+com\agrishield\controller\PredictionController.class
+com\agrishield\Application.class
+com\agrishield\model\PredictResponse.class
+com\agrishield\service\ProbabilityDistributionService.class

@@ -41,7 +41,7 @@ public class ChartSvgService {
             s.append(String.format(Locale.US,"<text x='%d' y='%d' fill='%s' font-size='11' text-anchor='middle'>%s</text>",x+bw/2+3,h-18,TEXT,labels[i]));
         }
         s.append(polyline(oni,-1.0,2.0,left+12,top+8,plotW-24,plotH-16,GOLD,3,false));
-        s.append(String.format(Locale.US,"<line x1='%d' y1='%d' x2='%d' y2='%d' stroke='%s' stroke-width='3'/><text x='%d' y='%d' fill='%s' font-size='12'>Rainfall deficit (%)</text>",left+6,h-3,left+22,h-3,GREEN,left+28,h-1,TEXT));
+        s.append(String.format(Locale.US,"<line x1='%d' y1='%d' x2='%d' y2='%d' stroke='%s' stroke-width='3'/><text x='%d' y='%d' fill='%s' font-size='12'>Rainfall deficit (%%)</text>",left+6,h-3,left+22,h-3,GREEN,left+28,h-1,TEXT));
         s.append(String.format(Locale.US,"<line x1='%d' y1='%d' x2='%d' y2='%d' stroke='%s' stroke-width='3'/><text x='%d' y='%d' fill='%s' font-size='12'>ONI (°C)</text>",w-170,h-3,w-154,h-3,GOLD,w-148,h-1,TEXT));
         return svgEnd(s);
     }

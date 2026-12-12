@@ -27,8 +27,9 @@ document.addEventListener("DOMContentLoaded", () => {
     initHeroChart();
     initRainfallChart();
     initClaimsPieChart();
+    initPMFChart(1000, 0.35);
 
-    // Load actual dashboard metrics from the Spring Boot engine
+    // Load actual dashboard metrics from the Spring Boot engine (or local datasets)
     loadDashboardMetrics();
 });
 
@@ -56,14 +57,12 @@ function toValidNumber(value) {
 // Sort ONI observations chronologically.
 // Uses monthIndex when available, otherwise year and month.
 function sortONIRows(rows) {
+    const months = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+
     return [...rows].sort((a, b) => {
-        const aIndex = toValidNumber(a.monthIndex);
-        const bIndex = toValidNumber(b.monthIndex);
-
-        if (aIndex !== null && bIndex !== null) {
-            return aIndex - bIndex;
-        }
-
         const aYear = toValidNumber(a.year) ?? 0;
         const bYear = toValidNumber(b.year) ?? 0;
 
@@ -71,10 +70,12 @@ function sortONIRows(rows) {
             return aYear - bYear;
         }
 
-        const months = [
-            'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-            'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-        ];
+        const aIndex = toValidNumber(a.monthIndex);
+        const bIndex = toValidNumber(b.monthIndex);
+
+        if (aIndex !== null && bIndex !== null) {
+            return aIndex - bIndex;
+        }
 
         const aMonth = months.indexOf(
             String(a.month || '').substring(0, 3)
@@ -557,9 +558,55 @@ function initPMFChart(n, p) {
 // Only update metrics supported by available records.
 // ============================================================
 
+function getApiBaseUrl() {
+    if (window.location.protocol.startsWith('http') && window.location.port === '8080') {
+        return '';
+    }
+    return 'http://localhost:8080';
+}
+
+function updateDashboardKPIsFromLocalData() {
+    const validONI = sortONIRows(oniRows).filter(row => {
+        const value = toValidNumber(row.value);
+        return value !== null && value > -10;
+    });
+
+    const oniElement = document.getElementById('kpiElNino');
+    if (oniElement && validONI.length > 0) {
+        const latestONI = validONI[validONI.length - 1];
+        const value = Number(latestONI.value);
+        const sign = value >= 0 ? '+' : '';
+        oniElement.textContent = `${sign}${value.toFixed(2)} °C`;
+    }
+
+    const validPMFBY = pmfbyRows.filter(row => {
+        const year = toValidNumber(row.year);
+        const farmers = toValidNumber(row.farmerCount);
+        return year !== null && farmers !== null && farmers >= 0;
+    });
+
+    const farmersElement = document.getElementById('kpiFarmers');
+    if (farmersElement && validPMFBY.length > 0) {
+        const latestYear = Math.max(
+            ...validPMFBY.map(row => Number(row.year))
+        );
+        const latestRows = validPMFBY.filter(
+            row => Number(row.year) === latestYear
+        );
+        const totalReportedFarmers = latestRows.reduce(
+            (sum, row) => sum + Number(row.farmerCount),
+            0
+        );
+        farmersElement.textContent =
+            totalReportedFarmers.toLocaleString('en-IN');
+    }
+}
+
 async function loadDashboardMetrics() {
+    updateDashboardKPIsFromLocalData();
+
     try {
-        const response = await fetch("http://localhost:8080/api/dashboard");
+        const response = await fetch(`${getApiBaseUrl()}/api/dashboard`);
 
         if (!response.ok) {
             throw new Error("Failed to load dashboard metrics.");
@@ -572,92 +619,30 @@ async function loadDashboardMetrics() {
         const oniElement = document.getElementById("kpiElNino");
         const riskElement = document.getElementById("kpiRisk");
 
-        if (farmersElement) {
+        const totalFarmers = toValidNumber(data.totalFarmers);
+        if (farmersElement && totalFarmers !== null && totalFarmers > 0) {
             farmersElement.textContent =
-                Number(data.totalFarmers).toLocaleString("en-IN");
+                totalFarmers.toLocaleString("en-IN");
         }
 
-        if (claimsElement) {
+        const totalClaims = toValidNumber(data.totalClaims);
+        if (claimsElement && totalClaims !== null && totalClaims > 0) {
             claimsElement.textContent =
-                Number(data.totalClaims).toLocaleString("en-IN");
+                totalClaims.toLocaleString("en-IN");
         }
 
-        if (oniElement) {
-            oniElement.textContent =
-                data.currentONI ?? "Unavailable";
+        if (oniElement && data.currentONI && data.currentONI !== "Unavailable") {
+            oniElement.textContent = data.currentONI;
         }
 
-        if (riskElement) {
-            riskElement.textContent =
-                data.overallRisk ?? "Unavailable";
+        if (riskElement && data.overallRisk && data.overallRisk !== "Unavailable") {
+            riskElement.textContent = data.overallRisk;
         }
 
     } catch (error) {
-        console.error("Dashboard metrics error:", error);
-
-        ["kpiFarmers", "kpiClaims", "kpiElNino", "kpiRisk"]
-            .forEach(id => {
-                const element = document.getElementById(id);
-
-                if (element) {
-                    element.textContent = "Unavailable";
-                }
-            });
+        console.warn("Dashboard metrics API unavailable; using local datasets.", error);
     }
 }
-    const oniElement = document.getElementById('kpiElNino');
-
-    if (oniElement && validONI.length > 0) {
-        const latestONI = validONI[validONI.length - 1];
-        const value = Number(latestONI.value);
-
-        oniElement.textContent = `${value.toFixed(2)} °C`;
-    }
-
-    // Farmer KPI: use the latest PMFBY reporting year.
-    // This is the sum of the reported farmer_count records in
-    // that year; it should not be interpreted as unique farmers
-    // across schemes unless the source confirms that definition.
-    const validPMFBY = pmfbyRows.filter(row => {
-        const year = toValidNumber(row.year);
-        const farmers = toValidNumber(row.farmerCount);
-
-        return (
-            year !== null &&
-            farmers !== null &&
-            farmers >= 0
-        );
-    });
-
-    const farmersElement = document.getElementById('kpiFarmers');
-
-    if (farmersElement && validPMFBY.length > 0) {
-        const latestYear = Math.max(
-            ...validPMFBY.map(row => Number(row.year))
-        );
-
-        const latestRows = validPMFBY.filter(
-            row => Number(row.year) === latestYear
-        );
-
-        const totalReportedFarmers = latestRows.reduce(
-            (sum, row) => sum + Number(row.farmerCount),
-            0
-        );
-
-        farmersElement.textContent =
-            totalReportedFarmers.toLocaleString('en-IN');
-    }
-
-    // Claims KPI:
-    // Do not derive historical claim totals from farmer counts.
-    // Leave the original value unchanged until a suitable
-    // claims dataset with a clear reporting period is connected.
-
-    // Risk KPI:
-    // Do not calculate or imply a validated risk score from ONI
-    // or rainfall alone. Leave the original value unchanged
-    // until a documented risk model is integrated. 
 
 
 // ============================================================
@@ -669,8 +654,37 @@ async function handlePrediction(event) {
     event.preventDefault();
 
     const submitBtn = document.getElementById('submitBtn');
+    const validationError = document.getElementById('validationError');
 
     if (!submitBtn) return;
+
+    const insuredFarmers = parseInt(
+        document.getElementById('insuredFarmers').value,
+        10
+    );
+    const sumInsured = parseFloat(
+        document.getElementById('sumInsured').value
+    );
+
+    if (
+        !Number.isFinite(insuredFarmers) ||
+        insuredFarmers < 10 ||
+        insuredFarmers > 100000 ||
+        !Number.isFinite(sumInsured) ||
+        sumInsured < 1000
+    ) {
+        if (validationError) {
+            validationError.textContent =
+                'Enter 10–100,000 insured farmers and a sum insured of at least ₹1,000.';
+            validationError.style.display = 'block';
+        }
+        return;
+    }
+
+    if (validationError) {
+        validationError.textContent = '';
+        validationError.style.display = 'none';
+    }
 
     submitBtn.disabled = true;
 
@@ -692,20 +706,15 @@ async function handlePrediction(event) {
         elNinoIntensity:
             document.getElementById('elNinoSelect').value,
 
-        insuredFarmers: parseInt(
-            document.getElementById('insuredFarmers').value,
-            10
-        ),
+        insuredFarmers: insuredFarmers,
 
-        sumInsured: parseFloat(
-            document.getElementById('sumInsured').value
-        )
+        sumInsured: sumInsured
     };
 
     try {
         // Attempt the existing Spring Boot API endpoint.
         const response = await fetch(
-            'http://localhost:8080/api/predict',
+            `${getApiBaseUrl()}/api/predict`,
             {
                 method: 'POST',
 
@@ -756,20 +765,29 @@ async function handlePrediction(event) {
 // ============================================================
 
 function renderResults(data) {
+    const prob = Number(data.claimProbability);
+    const expected = Number(data.expectedClaims);
+    const totalN = Number(data.insuredFarmers);
+    const payout = Number(data.estimatedPayout);
+    const sumInsured = Number(data.sumInsured);
+    const poissonRate = Number.isFinite(Number(data.poissonRate))
+        ? Number(data.poissonRate)
+        : totalN * prob;
+
     document.getElementById('resProb').textContent =
-        (data.claimProbability * 100).toFixed(1) + '%';
+        (prob * 100).toFixed(1) + '%';
 
     document.getElementById('resExpected').textContent =
-        Number(data.expectedClaims).toLocaleString('en-IN');
+        expected.toLocaleString('en-IN');
 
     document.getElementById('resTotalN').textContent =
-        Number(data.insuredFarmers).toLocaleString('en-IN');
+        totalN.toLocaleString('en-IN');
 
     document.getElementById('resPayout').textContent =
-        '₹' + Number(data.estimatedPayout).toLocaleString('en-IN');
+        '₹' + payout.toLocaleString('en-IN');
 
     document.getElementById('resPerFarmer').textContent =
-        Number(data.sumInsured).toLocaleString('en-IN');
+        sumInsured.toLocaleString('en-IN');
 
     const badge = document.getElementById('riskBadge');
 
@@ -778,11 +796,25 @@ function renderResults(data) {
     badge.className =
         `risk-badge badge-${String(data.riskLevel).toLowerCase()}`;
 
+    const mathBernoulli = document.getElementById('mathBernoulli');
+    if (mathBernoulli) {
+        mathBernoulli.textContent = `P(Claim = 1) = p = ${prob.toFixed(3)}`;
+    }
+
+    const mathBinomial = document.getElementById('mathBinomial');
+    if (mathBinomial) {
+        mathBinomial.textContent =
+            `Expected Claims E[X] = n × p = ${totalN} × ${prob.toFixed(3)} = ${expected}`;
+    }
+
+    const mathPoisson = document.getElementById('mathPoisson');
+    if (mathPoisson) {
+        mathPoisson.textContent =
+            `Frequency rate λ = n × p = ${poissonRate.toFixed(2)}`;
+    }
+
     // Update the PMF chart using the returned prediction.
-    initPMFChart(
-        data.insuredFarmers,
-        data.claimProbability
-    );
+    initPMFChart(totalN, prob);
 
     // Scroll to prediction results.
     const resultsCard = document.getElementById('resultsCard');
@@ -803,9 +835,9 @@ function renderResults(data) {
 // ============================================================
 
 function computeLocalFallback(req) {
-    let baseP = 0.15;
+    let baseP = 0.12;
 
-    // El Niño intensity adjustment.
+    // El Niño intensity adjustment (aligned with backend ProbabilityDistributionService).
     if (req.elNinoIntensity === 'Weak') {
         baseP += 0.08;
     } else if (req.elNinoIntensity === 'Moderate') {
@@ -814,9 +846,11 @@ function computeLocalFallback(req) {
         baseP += 0.28;
     } else if (req.elNinoIntensity === 'Very Strong') {
         baseP += 0.38;
+    } else {
+        baseP += 0.02;
     }
 
-    // Original crop adjustment.
+    // Crop adjustment.
     if (
         req.crop === 'Soybean' ||
         req.crop === 'Cotton'
@@ -849,6 +883,7 @@ function computeLocalFallback(req) {
         estimatedPayout: payout,
         insuredFarmers: req.insuredFarmers,
         sumInsured: req.sumInsured,
-        riskLevel: risk
+        riskLevel: risk,
+        poissonRate: req.insuredFarmers * prob
     };
 }

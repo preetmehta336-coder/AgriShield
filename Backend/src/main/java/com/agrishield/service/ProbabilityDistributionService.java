@@ -11,8 +11,10 @@ public class ProbabilityDistributionService {
      */
     public double calculateBernoulliProbability(String elNinoIntensity, String crop) {
         double baseP = 0.12;
+        String normalizedIntensity = elNinoIntensity == null ? "" : elNinoIntensity.trim();
+        String normalizedCrop = crop == null ? "" : crop.trim();
 
-        switch (elNinoIntensity) {
+        switch (normalizedIntensity) {
             case "Weak":
                 baseP += 0.08;
                 break;
@@ -25,12 +27,12 @@ public class ProbabilityDistributionService {
             case "Very Strong":
                 baseP += 0.38;
                 break;
-            default: // Neutral
+            default: // Neutral or unspecified
                 baseP += 0.02;
                 break;
         }
 
-        if (crop.equalsIgnoreCase("Soybean") || crop.equalsIgnoreCase("Cotton")) {
+        if (normalizedCrop.equalsIgnoreCase("Soybean") || normalizedCrop.equalsIgnoreCase("Cotton")) {
             baseP += 0.05;
         }
 
@@ -42,7 +44,9 @@ public class ProbabilityDistributionService {
      * Expected number of claims E[X] = n * p across all N insured farmers.
      */
     public int calculateBinomialExpectedClaims(int n, double p) {
-        return (int) Math.round(n * p);
+        int safeN = Math.max(0, n);
+        double safeP = Math.min(Math.max(p, 0.0), 1.0);
+        return (int) Math.round(safeN * safeP);
     }
 
     /**
@@ -50,7 +54,9 @@ public class ProbabilityDistributionService {
      * Estimates claim arrival intensity over period (Lambda = n * p).
      */
     public double calculatePoissonRate(int n, double p) {
-        return n * p;
+        int safeN = Math.max(0, n);
+        double safeP = Math.min(Math.max(p, 0.0), 1.0);
+        return safeN * safeP;
     }
 
     public String classifyRisk(double claimProbability) {

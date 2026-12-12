@@ -189,7 +189,7 @@
             <div class="predictor-grid">
                 <!-- Form Input -->
                 <div class="form-card glass-card">
-                    <form id="predictionForm" method="post" action="/predict" th:object="${request}">
+                    <form id="predictionForm" method="post" action="/predict#predictor" th:object="${request}">
                         <p th:if="${validationError}" class="validation-error" th:text="${validationError}" role="alert"></p>
                         <div class="form-row">
                             <div class="form-group">
@@ -228,7 +228,7 @@
                                 <select id="elNinoSelect" th:field="*{elNinoIntensity}" required class="form-input">
                                     <option value="Neutral">Neutral (0.0°C to 0.4°C)</option>
                                     <option value="Weak">Weak (+0.5°C to +0.9°C)</option>
-                                    <option value="Moderate" selected>Moderate (+1.0°C to +1.4°C)</option>
+                                    <option value="Moderate">Moderate (+1.0°C to +1.4°C)</option>
                                     <option value="Strong">Strong (+1.5°C to +1.9°C)</option>
                                     <option value="Very Strong">Very Strong (≥ +2.0°C)</option>
                                 </select>
@@ -261,14 +261,14 @@
 
                     <div class="metrics-grid">
                         <div class="metric-box">
-                            <span class="m-label">Claim Probability ($p$)</span>
-                            <span class="m-value text-primary" id="resProb" th:text="${#numbers.formatDecimal(claimProbability * 100, 1, 1) + '%'}">38.5%</span>
+                            <span class="m-label">Claim Probability (p)</span>
+                            <span class="m-value text-primary" id="resProb" th:text="${#numbers.formatDecimal(claimProbability * 100, 1, 1) + '%'}">35.0%</span>
                             <span class="m-sub">Bernoulli Parameter</span>
                         </div>
                         <div class="metric-box">
-                            <span class="m-label">Expected Claims ($E[X]$)</span>
-                            <span class="m-value" id="resExpected" th:text="${#numbers.formatInteger(expectedClaims, 1, 'COMMA')}">385</span>
-                            <span class="m-sub">Out of <span id="resTotalN" th:text="${#numbers.formatInteger(insuredFarmers, 1, 'COMMA')}">1000</span> farmers</span>
+                            <span class="m-label">Expected Claims (E[X])</span>
+                            <span class="m-value" id="resExpected" th:text="${#numbers.formatInteger(expectedClaims, 1, 'COMMA')}">350</span>
+                            <span class="m-sub">Out of <span id="resTotalN" th:text="${#numbers.formatInteger(insuredFarmers, 1, 'COMMA')}">1,000</span> farmers</span>
                         </div>
                         <div class="metric-box full-width">
                             <span class="m-label">Estimated Total Payout</span>
@@ -338,5 +338,8 @@
     </footer>
 
     <script>if (window.lucide) { window.lucide.createIcons(); }</script>
+    <script th:if="${hasPrediction}">
+        document.getElementById('resultsCard')?.scrollIntoView({ behavior: 'smooth' });
+    </script>
 </body>
 </html>
